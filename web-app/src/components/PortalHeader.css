@@ -1,0 +1,121 @@
+.portal-header.MuiAppBar-root {
+  z-index: 1100;
+  border-bottom: 1px solid #e2eae3;
+  background: #ffffff;
+  color: #172b20;
+}
+
+.portal-header__toolbar.MuiToolbar-root {
+  min-height: 64px;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.portal-header__toggle.MuiIconButton-root {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e2eae3;
+  border-radius: 8px;
+  color: #0b3d25;
+}
+
+.portal-header__toggle.MuiIconButton-root:hover {
+  border-color: #b7dfc3;
+  background: #edf7f0;
+}
+
+.portal-header__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.portal-header__eyebrow {
+  color: #64736a;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em;
+  line-height: 1.25 !important;
+  text-transform: uppercase;
+}
+
+.portal-header__page-title {
+  overflow: hidden;
+  color: #0b3d25;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  text-overflow: ellipsis;
+}
+
+.portal-header__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.portal-header__profile-trigger.MuiButtonBase-root {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.portal-header__profile-trigger.MuiButtonBase-root:hover,
+.portal-header__profile-trigger--open.MuiButtonBase-root {
+  border-color: #d4dfd6;
+  background: #f5f8f5;
+}
+
+.portal-header__avatar.MuiAvatar-root {
+  width: 34px;
+  height: 34px;
+  background: #edf7f0;
+  color: #0b3d25;
+  border: 1px solid #cce3d2;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.portal-header__account-copy {
+  min-width: 0;
+}
+
+.portal-header__name {
+  max-width: 160px;
+  color: #172b20;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+}
+
+.portal-header__identity {
+  color: #64736a;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+}
+
+.portal-header__caret {
+  color: #64736a;
+}
+
+@media (max-width: 600px) {
+  .portal-header__toolbar.MuiToolbar-root {
+    min-height: 58px;
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .portal-header__account-copy,
+  .portal-header__caret {
+    display: none;
+  }
+
+  .portal-header__profile-trigger.MuiButtonBase-root {
+    padding: 3px;
+  }
+}

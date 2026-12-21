@@ -1,0 +1,73 @@
+# Environment & Secrets (keep *.env.example tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Node / Dependencies
+node_modules/
+.pnpm-store/
+
+# Mobile App (Expo / React Native)
+.expo/
+.expo-shared/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+.metro-health-check*
+mobile-app/ios/
+mobile-app/android/
+
+# Web App (React + Vite)
+dist/
+dist-ssr/
+*.local
+
+# Backend (FastAPI / Python)
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.db
+*.sqlite
+*.sqlite3
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+pnpm-debug.*
+pip-log.txt
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local / Tooling
+.claude/
+/_ref/
+/.tmp-expo/

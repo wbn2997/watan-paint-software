@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "WATAN",
+    "slug": "watan-auto-refinish-paint",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "watan",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.watan.autorefinish",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow WATAN to recognize your shade search.",
+        "NSMicrophoneUsageDescription": "Allow WATAN to use the microphone for shade voice search."
+      }
+    },
+    "android": {
+      "softwareKeyboardLayoutMode": "resize",
+      "package": "com.watan.autorefinish",
+      "adaptiveIcon": {
+        "backgroundColor": "#072610",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow WATAN to use the microphone for shade voice search.",
+          "speechRecognitionPermission": "Allow WATAN to recognize your shade search."
+        }
+      ]
+    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#072610"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9c3af450-9320-48c2-a910-330d30c17309"
+      }
+    }
+  }
+}

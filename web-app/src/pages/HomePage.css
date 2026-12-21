@@ -1,0 +1,16 @@
+.home-page h2 {
+  margin: 8px 0 12px;
+  font-size: 32px;
+  color: #14532d;
+}
+
+.home-page__kicker {
+  margin: 0;
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.home-page__copy {
+  max-width: 640px;
+  color: #4b5563;
+}

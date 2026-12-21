@@ -1,0 +1,1 @@
+"""WATAN FastAPI application package."""

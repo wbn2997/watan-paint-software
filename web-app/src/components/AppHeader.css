@@ -1,0 +1,23 @@
+.app-header {
+  border-bottom: 1px solid rgba(201, 209, 204, 0.16);
+  background: rgba(7, 38, 16, 0.55);
+}
+
+.app-header__inner {
+  width: min(960px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 20px 0;
+}
+
+.app-header__eyebrow {
+  margin: 0;
+  color: #3ddc55;
+  letter-spacing: 0.18em;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.app-header__title {
+  margin: 4px 0 0;
+  font-size: 22px;
+}
