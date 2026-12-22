@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { strings } from '../constants/strings';
 import { colors, radii, spacing, typography } from '../theme';
 import type { FormulaLine } from '../types/catalog';
-import { formatMoney, formatNumber } from '../utils/format';
+import { formatNumber } from '../utils/format';
 
 type FormulaTableProps = {
   lines: FormulaLine[];
@@ -11,109 +10,130 @@ type FormulaTableProps = {
 
 export function FormulaTable({ lines }: FormulaTableProps) {
   return (
-    <View style={styles.list}>
+    <View style={styles.tableCard}>
+      <View style={styles.headerRow}>
+        <Text style={[styles.headerText, styles.colCode]} numberOfLines={1}>
+          Code
+        </Text>
+        <Text style={[styles.headerText, styles.colName]} numberOfLines={1}>
+          Tinter Name
+        </Text>
+        <Text style={[styles.headerText, styles.colQty, styles.alignRight]} numberOfLines={1}>
+          Qty (g)
+        </Text>
+        <Text style={[styles.headerText, styles.colPrice, styles.alignRight]} numberOfLines={1}>
+          Price
+        </Text>
+      </View>
+
       {lines.map((line, index) => (
-        <View key={line.tinter_id} style={styles.card}>
-          <View style={styles.heading}>
-            <View style={styles.headingText}>
-              <Text style={styles.code}>{line.tinter_code}</Text>
-              <Text style={styles.name}>{line.tinter_name}</Text>
-            </View>
-            <Text style={styles.index}>{String(index + 1).padStart(2, '0')}</Text>
-          </View>
-          <View style={styles.grid}>
-            <Value label="Unit / Ltr" value={`${line.unit || 'LTR'} · ${formatNumber(line.ltr, 2)} L`} />
-            <Value label="Specific gravity" value={formatNumber(line.specific_gravity, 4)} />
-            <Value label={strings.weightGrams} value={`${formatNumber(line.weight_g, 2)} g`} />
-            <Value label={strings.volumeLiters} value={`${formatNumber(line.volume_l, 4)} L`} />
-          </View>
-          <View style={styles.costRow}>
-            <Text style={styles.costLabel}>Estimated selling amount</Text>
-            <Text style={styles.cost}>{formatMoney(line.selling_amount)}</Text>
-          </View>
+        <View
+          key={line.tinter_id}
+          style={[
+            styles.row,
+            index % 2 === 1 && styles.rowAlt,
+            index === lines.length - 1 && styles.lastRow,
+          ]}
+        >
+          <Text style={[styles.codeText, styles.colCode]} numberOfLines={1}>
+            {line.tinter_code}
+          </Text>
+          <Text style={[styles.nameText, styles.colName]} numberOfLines={1} ellipsizeMode="tail">
+            {line.tinter_name}
+          </Text>
+          <Text style={[styles.qtyText, styles.colQty, styles.alignRight]} numberOfLines={1}>
+            {formatNumber(line.weight_g, 2)} g
+          </Text>
+          <Text style={[styles.priceText, styles.colPrice, styles.alignRight]} numberOfLines={1}>
+            {typeof line.selling_amount === 'number' && Number.isFinite(line.selling_amount)
+              ? formatNumber(line.selling_amount, 2)
+              : '—'}
+          </Text>
         </View>
       ))}
     </View>
   );
 }
 
-function Value({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.valueBlock}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  list: {
-    width: '100%',
-    gap: spacing.sm,
-  },
-  card: {
+  tableCard: {
     width: '100%',
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.greenBorder,
     backgroundColor: colors.surface,
-    padding: spacing.sm,
-    gap: spacing.xs,
+    overflow: 'hidden',
   },
-  heading: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+    backgroundColor: colors.surfaceRaised,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.greenBorder,
   },
-  headingText: {
-    flex: 1,
-    gap: 2,
-  },
-  code: {
-    color: colors.brightGreen,
-    ...typography.caption,
-  },
-  name: {
-    color: colors.white,
-    ...typography.body,
-    flexShrink: 1,
-  },
-  index: {
+  headerText: {
     color: colors.silverMuted,
-    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: typography.caption.fontFamily,
   },
-  grid: {
+  row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.greenBorder,
   },
-  valueBlock: {
-    width: '47%',
-    gap: 2,
+  rowAlt: {
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
   },
-  label: {
-    color: colors.silverMuted,
-    ...typography.link,
+  lastRow: {
+    borderBottomWidth: 0,
+  },
+  colCode: {
+    flex: 0.85,
+    minWidth: 46,
+  },
+  colName: {
+    flex: 2.35,
+    minWidth: 0,
+  },
+  colQty: {
+    flex: 0.95,
+    minWidth: 58,
+  },
+  colPrice: {
+    flex: 0.85,
+    minWidth: 52,
+  },
+  alignRight: {
+    textAlign: 'right',
+  },
+  codeText: {
+    color: colors.brightGreen,
     fontSize: 12,
+    fontWeight: '700',
+    fontFamily: typography.caption.fontFamily,
   },
-  value: {
+  nameText: {
     color: colors.white,
-    ...typography.link,
+    fontSize: 12.5,
+    fontFamily: typography.body.fontFamily,
   },
-  costRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.greenBorder,
-    paddingTop: spacing.sm,
+  qtyText: {
+    color: colors.white,
+    fontSize: 12,
+    fontFamily: typography.link.fontFamily,
   },
-  costLabel: {
-    color: colors.silver,
-    ...typography.link,
-  },
-  cost: {
+  priceText: {
     color: colors.brightGreen,
-    ...typography.link,
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: typography.link.fontFamily,
   },
 });

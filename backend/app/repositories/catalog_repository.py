@@ -1,7 +1,7 @@
 import uuid
 from threading import Lock
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import selectinload
 
 from app.models.catalog import ActivityEvent, Formula, FormulaLine, Tinter, utc_now
@@ -132,11 +132,11 @@ class CatalogRepository:
         system_type: str | None,
         code: str,
     ) -> Tinter | None:
-        needle_brand = brand.strip()
+        needle_brand = brand.strip().upper()
         needle_code = code.strip().upper()
         with session_scope() as db:
             query = select(TinterRecord).where(
-                TinterRecord.brand == needle_brand,
+                func.upper(TinterRecord.brand) == needle_brand,
                 TinterRecord.code == needle_code,
             )
             if system_type is None:

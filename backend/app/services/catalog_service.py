@@ -435,7 +435,7 @@ class CatalogService:
             has_status, raw_status = _pick(row, ("status",))
 
             code_norm = raw_code.strip().upper()
-            brand_norm = (raw_brand or "WATAN").strip() or "WATAN"
+            brand_norm = (raw_brand or "WATAN").strip().upper() or "WATAN"
             type_norm = raw_type.strip().upper() if raw_type else ""
 
             if not code_norm:

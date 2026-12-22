@@ -50,14 +50,10 @@ export function SearchShadesScreen() {
   const [brand, setBrand] = useState(route.params?.brand || '');
   const [systemType, setSystemType] = useState<'' | '1K' | '2K'>('');
   const [brands, setBrands] = useState<string[]>([]);
-  const [items, setItems] = useState<ShadeSummary[]>([]);
-  const [tinters, setTinters] = useState<CustomerTinter[]>([]);
-  const [tinterTotal, setTinterTotal] = useState(0);
-  const [tinterPage, setTinterPage] = useState(1);
-  const [loadingMoreTinters, setLoadingMoreTinters] = useState(false);
-  const [total, setTotal] = useState(0);
+  const [allItems, setAllItems] = useState<ShadeSummary[]>([]);
+  const [allTinters, setAllTinters] = useState<CustomerTinter[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadedSearchKey, setLoadedSearchKey] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const requestSeqRef = useRef(0);
@@ -65,7 +61,6 @@ export function SearchShadesScreen() {
   const [listening, setListening] = useState(false);
   const [searchLanguage, setSearchLanguage] = useState<'en-US' | 'ur-PK'>('en-US');
   const [activeTab, setActiveTab] = useState<'shades' | 'tinters'>('shades');
-  const searchKey = `${query.trim()}\u0000${brand}\u0000${systemType}`;
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -81,29 +76,17 @@ export function SearchShadesScreen() {
       setError('');
       try {
         const [payload, catalogue] = await Promise.all([
-          searchShadesRequest(token, {
-            search: query.trim() || undefined,
-            brand: brand || undefined,
-            page_size: 50,
-          }),
-          listCustomerTintersRequest(token, {
-            search: query.trim() || undefined,
-            system_type: systemType || undefined,
-            page: 1,
-            page_size: 200,
-          }),
+          searchShadesRequest(token, { page_size: 100 }),
+          listCustomerTintersRequest(token, { page: 1, page_size: 200 }),
         ]);
         if (seq !== requestSeqRef.current) {
           return;
         }
-        setItems(payload.items);
-        setTotal(payload.total);
+        setAllItems(payload.items);
         setBrands(payload.brands);
-        setTinters(catalogue.items);
-        setTinterTotal(catalogue.total);
-        setTinterPage(catalogue.page);
+        setAllTinters(catalogue.items);
         registerTinters(catalogue.items);
-        setLoadedSearchKey(searchKey);
+        setHasLoaded(true);
       } catch (err) {
         if (seq !== requestSeqRef.current) {
           return;
@@ -116,57 +99,49 @@ export function SearchShadesScreen() {
         }
       }
     },
-    [brand, query, registerTinters, searchKey, systemType, token],
+    [registerTinters, token],
   );
 
-  const loadMoreTinters = async () => {
-    if (!token || loadingMoreTinters || tinters.length >= tinterTotal) return;
-    const seq = requestSeqRef.current;
-    setLoadingMoreTinters(true);
-    setError('');
-    try {
-      const next = await listCustomerTintersRequest(token, {
-        search: query.trim() || undefined,
-        system_type: systemType || undefined,
-        page: tinterPage + 1,
-        page_size: 200,
-      });
-      if (seq !== requestSeqRef.current) {
-        return;
+  useEffect(() => {
+    if (!token || hasLoaded) return;
+    void load(false);
+  }, [hasLoaded, load, token]);
+
+  const items = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return allItems.filter((shade) => {
+      if (brand && shade.car_brand.toLowerCase() !== brand.toLowerCase()) {
+        return false;
       }
-      setTinters((current) => {
-        const existing = new Set(current.map((item) => item.id));
-        return [...current, ...next.items.filter((item) => !existing.has(item.id))];
-      });
-      registerTinters(next.items);
-      setTinterPage(next.page);
-    } catch (err) {
-      if (seq === requestSeqRef.current) {
-        setError(err instanceof Error ? err.message : strings.genericError);
-      }
-    } finally {
-      if (seq === requestSeqRef.current) {
-        setLoadingMoreTinters(false);
-      }
-    }
-  };
+      if (!needle) return true;
+      return (
+        shade.car_brand.toLowerCase().includes(needle) ||
+        shade.color_name.toLowerCase().includes(needle) ||
+        shade.color_code.toLowerCase().includes(needle) ||
+        shade.name.toLowerCase().includes(needle) ||
+        (shade.color_description || '').toLowerCase().includes(needle)
+      );
+    });
+  }, [allItems, brand, query]);
 
   const visibleTinters = useMemo(() => {
-    if (!systemType) return tinters;
-    const target = systemType.trim().toUpperCase();
-    return tinters.filter(
-      (item) => (item.system_type || '').trim().toUpperCase() === target,
-    );
-  }, [systemType, tinters]);
+    const needle = query.trim().toLowerCase();
+    const target = systemType ? systemType.trim().toUpperCase() : '';
+    return allTinters.filter((tinter) => {
+      if (target && (tinter.system_type || '').trim().toUpperCase() !== target) {
+        return false;
+      }
+      if (!needle) return true;
+      return (
+        tinter.code.toLowerCase().includes(needle) ||
+        tinter.description.toLowerCase().includes(needle) ||
+        (tinter.brand || '').toLowerCase().includes(needle)
+      );
+    });
+  }, [allTinters, query, systemType]);
 
-  useEffect(() => {
-    if (!token) return;
-    if (loadedSearchKey === searchKey) return;
-    const handle = setTimeout(() => {
-      void load(false);
-    }, loadedSearchKey === null ? 0 : 180);
-    return () => clearTimeout(handle);
-  }, [load, loadedSearchKey, searchKey, token]);
+  const total = items.length;
+  const tinterTotal = visibleTinters.length;
 
   useFocusEffect(
     useCallback(() => () => {
@@ -279,6 +254,14 @@ export function SearchShadesScreen() {
               onSubmitEditing={() => load()}
               rightAccessory={
                 <View style={styles.voiceActions}>
+                  {query.length > 0 ? (
+                    <FieldIconButton
+                      name="close-circle"
+                      onPress={() => setQuery('')}
+                      accessibilityLabel="Clear search"
+                      color={colors.silverMuted}
+                    />
+                  ) : null}
                   <Pressable
                     onPress={() => setSearchLanguage((current) => current === 'en-US' ? 'ur-PK' : 'en-US')}
                     accessibilityRole="button"
@@ -323,7 +306,7 @@ export function SearchShadesScreen() {
                 </Pressable>
               </View>
             ) : null}
-            {loading && loadedSearchKey === null ? (
+            {loading && !hasLoaded ? (
               <View style={styles.skeletonBlock}>
                 <Skeleton style={styles.skeletonTabs} />
                 <Skeleton style={styles.skeletonCard} />
@@ -367,8 +350,7 @@ export function SearchShadesScreen() {
                 ) : (
                   <>
                     <Text style={styles.count}>
-                      {visibleTinters.length} of{' '}
-                      {loadedSearchKey === searchKey ? tinterTotal : visibleTinters.length} active tinters
+                      {visibleTinters.length} active {visibleTinters.length === 1 ? 'tinter' : 'tinters'}
                     </Text>
                     {!visibleTinters.length ? <Text style={styles.empty}>{strings.noTinters}</Text> : null}
                     {visibleTinters.map((tinter) => {
@@ -425,13 +407,6 @@ export function SearchShadesScreen() {
                         </Pressable>
                       );
                     })}
-                    {loadedSearchKey === searchKey && tinters.length < tinterTotal ? (
-                      <Pressable onPress={loadMoreTinters} disabled={loadingMoreTinters} accessibilityRole="button">
-                        <Text style={styles.retry}>
-                          {loadingMoreTinters ? 'Loading…' : 'Load more active tinters'}
-                        </Text>
-                      </Pressable>
-                    ) : null}
                   </>
                 )}
               </>

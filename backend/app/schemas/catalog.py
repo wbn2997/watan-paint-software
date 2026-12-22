@@ -65,9 +65,9 @@ class TinterWrite(BaseModel):
             raise ValueError("This field is required.")
         return cleaned
 
-    @field_validator("code")
+    @field_validator("code", "brand")
     @classmethod
-    def normalize_code(cls, value: str) -> str:
+    def normalize_upper(cls, value: str) -> str:
         return value.strip().upper()
 
 

@@ -10,10 +10,12 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 
-import { createTinter, getTinter, updateTinter } from '../../api/catalog.js';
+import { createTinter, getTinter, listTinters, updateTinter } from '../../api/catalog.js';
 import { DetailSkeleton } from '../../components/PageSkeletons.jsx';
 import { PortalButton } from '../../components/PortalUI.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+
+const DEFAULT_BRANDS = ['NUMIX', 'NCR', 'WATAN'];
 
 const EMPTY = {
   code: '',
@@ -27,11 +29,14 @@ const EMPTY = {
   status: 'active',
 };
 
-function validate(form) {
+function validate(form, allowedBrands) {
   const errors = {};
   if (!form.code.trim()) errors.code = 'CODE is required.';
   if (form.description.trim().length < 2) errors.description = 'DESCRIPTION must be at least 2 characters.';
-  if (form.brand.trim().length < 2) errors.brand = 'Brand is required (e.g. WATAN, NUMIX, NCR).';
+  const normalizedBrand = form.brand.trim().toUpperCase();
+  if (!normalizedBrand || !allowedBrands.includes(normalizedBrand)) {
+    errors.brand = 'Select a valid brand (NUMIX, NCR, or WATAN).';
+  }
   if (!['1K', '2K'].includes(form.system_type)) errors.system_type = 'Select a System Type (1K or 2K).';
   if (!['GLN', 'LTR'].includes(form.unit)) errors.unit = 'Unit must be GLN or LTR.';
   const ltr = Number(form.ltr);
@@ -49,29 +54,53 @@ export default function TinterFormPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
+  const [brands, setBrands] = useState(DEFAULT_BRANDS);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
 
   useEffect(() => {
+    let cancelled = false;
+    listTinters(token, { page_size: 1 })
+      .then((res) => {
+        if (cancelled) return;
+        const merged = Array.from(
+          new Set([
+            ...DEFAULT_BRANDS,
+            ...(res.brands || []).map((b) => String(b).trim().toUpperCase()).filter(Boolean),
+          ]),
+        );
+        setBrands(merged);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  useEffect(() => {
     if (!isEdit) {
       return;
     }
     getTinter(token, tinterId)
-      .then((tinter) =>
+      .then((tinter) => {
+        const canonicalBrand = (tinter.brand || 'WATAN').trim().toUpperCase() || 'WATAN';
+        setBrands((current) =>
+          current.includes(canonicalBrand) ? current : [...current, canonicalBrand],
+        );
         setForm({
           code: tinter.code,
           description: tinter.description || tinter.name || '',
-          brand: tinter.brand || 'WATAN',
+          brand: canonicalBrand,
           system_type: tinter.system_type || '',
           unit: tinter.unit === 'GLN' ? 'GLN' : 'LTR',
           ltr: String(tinter.ltr ?? ''),
           specific_gravity: String(tinter.specific_gravity ?? ''),
           price: String(tinter.price ?? ''),
           status: tinter.status,
-        }),
-      )
+        });
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [isEdit, tinterId, token]);
@@ -84,7 +113,7 @@ export default function TinterFormPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
-    const nextErrors = validate(form);
+    const nextErrors = validate(form, brands);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       return;
@@ -94,7 +123,7 @@ export default function TinterFormPage() {
       const payload = {
         code: form.code.trim(),
         description: form.description.trim(),
-        brand: form.brand.trim() || 'WATAN',
+        brand: form.brand.trim().toUpperCase(),
         system_type: form.system_type,
         unit: form.unit,
         ltr: Number(form.ltr),
@@ -171,14 +200,21 @@ export default function TinterFormPage() {
                 required
               />
               <TextField
+                select
                 size="small"
                 label="Brand"
                 value={form.brand}
                 onChange={(event) => update('brand', event.target.value)}
                 error={Boolean(errors.brand)}
-                helperText={errors.brand || 'Manufacturer brand (NUMIX, NCR, WATAN)'}
+                helperText={errors.brand || 'Select manufacturer brand'}
                 required
-              />
+              >
+                {brands.map((brandOption) => (
+                  <MenuItem key={brandOption} value={brandOption}>
+                    {brandOption}
+                  </MenuItem>
+                ))}
+              </TextField>
               <TextField
                 select
                 size="small"

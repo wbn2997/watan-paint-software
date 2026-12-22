@@ -51,7 +51,6 @@ export function FormulaDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'formula' | 'calculator'>('formula');
 
   const load = useCallback(async () => {
     if (!token) {
@@ -150,11 +149,19 @@ export function FormulaDetailScreen() {
               <View style={styles.hero}>
                 <View style={[styles.swatch, { backgroundColor: scaled.color_hex }]} />
                 <View style={styles.heroBody}>
-                  <Text style={styles.brand}>{scaled.car_brand}</Text>
-                  <Text style={styles.title}>{scaled.color_name}</Text>
-                  <Text style={styles.meta}>
-                    {scaled.color_code} · v{scaled.version} · {scaled.version_date}
+                  <Text style={styles.title}>
+                    {scaled.color_code}-{scaled.car_brand}
                   </Text>
+                  <Text style={styles.colorName}>{scaled.color_name}</Text>
+                  {scaled.color_description ? (
+                    <Text style={styles.copy}>{scaled.color_description}</Text>
+                  ) : null}
+                  {(() => {
+                    const sysType =
+                      scaled.system_type ||
+                      scaled.lines.find((l) => l.system_type === '1K' || l.system_type === '2K')?.system_type;
+                    return sysType ? <Text style={styles.systemLine}>{sysType} - System</Text> : null;
+                  })()}
                 </View>
                 <Pressable
                   onPress={toggleFavorite}
@@ -169,89 +176,64 @@ export function FormulaDetailScreen() {
                   />
                 </Pressable>
               </View>
-              {scaled.color_description ? <Text style={styles.copy}>{scaled.color_description}</Text> : null}
-              <View style={styles.tabs}>
-                <Pressable
-                  onPress={() => setActiveTab('formula')}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: activeTab === 'formula' }}
-                  style={[styles.tab, activeTab === 'formula' && styles.tabActive]}
-                >
-                  <Text style={[styles.tabText, activeTab === 'formula' && styles.tabTextActive]}>Formula</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setActiveTab('calculator')}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: activeTab === 'calculator' }}
-                  style={[styles.tab, activeTab === 'calculator' && styles.tabActive]}
-                >
-                  <Text style={[styles.tabText, activeTab === 'calculator' && styles.tabTextActive]}>Calculator</Text>
-                </Pressable>
-              </View>
-              {activeTab === 'calculator' ? (
-                <View style={styles.card}>
-                  <Text style={styles.section}>{strings.mixingCalculator}</Text>
-                  <InfoRow label={strings.originalVolume} value={`${formatNumber(scaled.original_volume, 3)} L`} />
-                  <Text style={styles.label}>{strings.targetVolume}</Text>
-                  <View style={styles.stepper}>
-                    <Pressable
-                      onPress={() => adjustVolume(-0.1)}
-                      style={styles.stepBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Decrease volume"
-                    >
-                      <Text style={styles.stepLabel}>−</Text>
-                    </Pressable>
-                    <TextInput
-                      value={volumeText}
-                      onChangeText={(value) => {
-                        setVolumeText(value);
-                        const next = Number(value);
-                        setError(
-                          value.trim() && (!Number.isFinite(next) || next < 0.1 || next > 100)
-                            ? strings.volumeInvalid
-                            : '',
-                        );
-                      }}
-                      keyboardType="decimal-pad"
-                      style={styles.volumeInput}
-                      placeholder="1.0"
-                      placeholderTextColor={colors.placeholder}
-                    />
-                    <Pressable
-                      onPress={() => adjustVolume(0.1)}
-                      style={styles.stepBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Increase volume"
-                    >
-                      <Text style={styles.stepLabel}>+</Text>
-                    </Pressable>
-                  </View>
+              <View style={styles.card}>
+                <Text style={styles.section}>{strings.mixingCalculator}</Text>
+                <InfoRow label={strings.originalVolume} value={`${formatNumber(scaled.original_volume, 3)} L`} />
+                <Text style={styles.label}>{strings.targetVolume}</Text>
+                <View style={styles.stepper}>
+                  <Pressable
+                    onPress={() => adjustVolume(-0.1)}
+                    style={styles.stepBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease volume"
+                  >
+                    <Text style={styles.stepLabel}>−</Text>
+                  </Pressable>
+                  <TextInput
+                    value={volumeText}
+                    onChangeText={(value) => {
+                      setVolumeText(value);
+                      const next = Number(value);
+                      setError(
+                        value.trim() && (!Number.isFinite(next) || next < 0.1 || next > 100)
+                          ? strings.volumeInvalid
+                          : '',
+                      );
+                    }}
+                    keyboardType="decimal-pad"
+                    style={styles.volumeInput}
+                    placeholder="1.0"
+                    placeholderTextColor={colors.placeholder}
+                  />
+                  <Pressable
+                    onPress={() => adjustVolume(0.1)}
+                    style={styles.stepBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase volume"
+                  >
+                    <Text style={styles.stepLabel}>+</Text>
+                  </Pressable>
                 </View>
-              ) : null}
+              </View>
               <FormulaTable lines={scaled.lines} />
               <View style={styles.card}>
                 <InfoRow label={strings.totalWeight} value={`${formatNumber(scaled.total_weight, 2)} g`} />
                 <InfoRow label={strings.volumeLiters} value={`${formatNumber(scaled.total_volume, 4)} L`} />
                 <InfoRow label={strings.salePrice} value={formatMoney(scaled.costing?.selling_price)} />
               </View>
-              {activeTab === 'formula' ? (
-                <PrimaryButton label="Mixing Calculator →" onPress={() => setActiveTab('calculator')} />
-              ) : (
-                <PrimaryButton
-                  label="Formula Ready"
-                  onPress={() => {
-                    if (!Number.isFinite(targetVolume) || targetVolume < 0.1 || targetVolume > 100) {
-                      setError(strings.volumeInvalid);
-                      return;
-                    }
-                    navigation.navigate('FormulaReady', {
-                      formulaId: scaled.id,
-                      targetVolume,
-                    });
-                  }}
-                />
-              )}
+              <PrimaryButton
+                label="Formula Ready"
+                onPress={() => {
+                  if (!Number.isFinite(targetVolume) || targetVolume < 0.1 || targetVolume > 100) {
+                    setError(strings.volumeInvalid);
+                    return;
+                  }
+                  navigation.navigate('FormulaReady', {
+                    formulaId: scaled.id,
+                    targetVolume,
+                  });
+                }}
+              />
             </>
           ) : null}
         </View>
@@ -280,7 +262,7 @@ const styles = StyleSheet.create({
   hero: {
     flexDirection: 'row',
     gap: spacing.sm,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   swatch: {
     width: 40,
@@ -288,9 +270,11 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.greenBorder,
+    marginTop: 2,
   },
   heroBody: {
     flex: 1,
+    gap: 2,
   },
   tabs: {
     flexDirection: 'row',
@@ -321,6 +305,15 @@ const styles = StyleSheet.create({
     color: colors.white,
     ...typography.title,
     fontSize: 18,
+  },
+  colorName: {
+    color: colors.silver,
+    ...typography.body,
+  },
+  systemLine: {
+    color: colors.brightGreen,
+    ...typography.link,
+    fontWeight: '600',
   },
   meta: {
     color: colors.silver,

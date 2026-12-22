@@ -179,7 +179,7 @@ export function HomeScreen() {
               )}
 
               <SectionTitle
-                title={strings.recentlyViewed}
+                title="Formulas"
                 actionLabel="See All"
                 onPress={() => navigation.navigate('History')}
               />

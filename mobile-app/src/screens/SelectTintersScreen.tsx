@@ -37,11 +37,8 @@ export function SelectTintersScreen() {
     setSelection,
     clearSelection,
   } = useTinterSelection();
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
   const [reloadCount, setReloadCount] = useState(0);
 
@@ -53,24 +50,20 @@ export function SelectTintersScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    if (!token) return;
     const seq = ++requestSeqRef.current;
-    const timer = setTimeout(async () => {
-      if (!token) return;
+    const fetchCatalogue = async () => {
       setLoading(true);
       setError('');
       try {
         const response = await listCustomerTintersRequest(token, {
-          search: query.trim() || undefined,
-          system_type: systemType || undefined,
           page: 1,
-          page_size: 100,
+          page_size: 200,
         });
         if (!cancelled && seq === requestSeqRef.current) {
           setItems(response.items);
-          setTotal(response.total);
-          setPage(response.page);
           registerTinters(response.items);
-          setHasLoadedOnce(true);
+          setHasLoaded(true);
         }
       } catch (err) {
         if (!cancelled && seq === requestSeqRef.current) {
@@ -79,40 +72,12 @@ export function SelectTintersScreen() {
       } finally {
         if (!cancelled && seq === requestSeqRef.current) setLoading(false);
       }
-    }, hasLoadedOnce ? 180 : 0);
+    };
+    void fetchCatalogue();
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
-  }, [hasLoadedOnce, query, registerTinters, reloadCount, systemType, token]);
-
-  const loadMore = async () => {
-    if (!token || loadingMore || items.length >= total) return;
-    const seq = requestSeqRef.current;
-    setLoadingMore(true);
-    setError('');
-    try {
-      const response = await listCustomerTintersRequest(token, {
-        search: query.trim() || undefined,
-        system_type: systemType || undefined,
-        page: page + 1,
-        page_size: 100,
-      });
-      if (seq !== requestSeqRef.current) return;
-      setItems((current) => [
-        ...current,
-        ...response.items.filter((next) => !current.some((item) => item.id === next.id)),
-      ]);
-      registerTinters(response.items);
-      setPage(response.page);
-    } catch (err) {
-      if (seq === requestSeqRef.current) {
-        setError(err instanceof Error ? err.message : strings.genericError);
-      }
-    } finally {
-      if (seq === requestSeqRef.current) setLoadingMore(false);
-    }
-  };
+  }, [registerTinters, reloadCount, token]);
 
   const { selectedList, availableList } = useMemo(() => {
     const selectedSet = new Set(selectedIds);
@@ -145,7 +110,7 @@ export function SelectTintersScreen() {
     }
 
     const availableItems = items.filter(
-      (item) => !selectedSet.has(item.id) && matchesSystemType(item),
+      (item) => !selectedSet.has(item.id) && matchesSystemType(item) && matchesSearch(item),
     );
     return { selectedList: selectedItems, availableList: availableItems };
   }, [items, query, selectedIds, selectedTintersById, systemType]);
@@ -243,6 +208,16 @@ export function SelectTintersScreen() {
                 returnKeyType="search"
                 accessibilityLabel="Search active tinters"
               />
+              {query.length > 0 ? (
+                <Pressable
+                  onPress={() => setQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  hitSlop={8}
+                >
+                  <Ionicons name="close-circle" size={18} color={colors.placeholder} />
+                </Pressable>
+              ) : null}
             </View>
             <View style={styles.typeChips}>
               {(['', '1K', '2K'] as const).map((option) => {
@@ -270,7 +245,7 @@ export function SelectTintersScreen() {
                 </Pressable>
               </View>
             ) : null}
-            {loading && !hasLoadedOnce ? (
+            {loading && !hasLoaded ? (
               <View style={styles.skeletonList}>
                 <Skeleton style={styles.skeleton} />
                 <Skeleton style={styles.skeleton} />
@@ -300,17 +275,6 @@ export function SelectTintersScreen() {
                   ) : null}
                   {availableList.map((tinter) => renderTinterCard(tinter, false))}
                 </View>
-
-                {items.length < total ? (
-                  <Pressable
-                    onPress={loadMore}
-                    disabled={loadingMore}
-                    accessibilityRole="button"
-                    style={styles.loadMore}
-                  >
-                    <Text style={styles.retry}>{loadingMore ? 'Loading…' : 'Load more active tinters'}</Text>
-                  </Pressable>
-                ) : null}
               </>
             )}
           </View>

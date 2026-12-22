@@ -20,10 +20,12 @@ export function ShadeCard({ shade, onPress }: ShadeCardProps) {
     >
       <View style={[styles.swatch, { backgroundColor: shade.color_hex || colors.brightGreen }]} />
       <View style={styles.body}>
-        <Text style={styles.brand}>{shade.car_brand}</Text>
-        <Text style={styles.name}>{shade.color_name}</Text>
+        <Text style={styles.title}>
+          {shade.color_code} - {shade.car_brand}
+        </Text>
+        <Text style={styles.colorName}>{shade.color_name}</Text>
         <Text style={styles.meta}>
-          {shade.color_code} · v{shade.version} · {formatNumber(shade.total_volume, 3)} L
+          v{shade.version} · {formatNumber(shade.total_volume, 3)} L
         </Text>
       </View>
       {shade.is_favorite ? <Ionicons name="heart" size={18} color={colors.brightGreen} /> : null}
@@ -57,13 +59,14 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  brand: {
-    color: colors.brightGreen,
-    ...typography.caption,
-  },
-  name: {
+  title: {
     color: colors.white,
     ...typography.body,
+    fontWeight: '600',
+  },
+  colorName: {
+    color: colors.silver,
+    ...typography.subtitle,
   },
   meta: {
     color: colors.silver,
