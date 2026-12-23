@@ -3,6 +3,7 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.reset_password_page import router as mobile_deep_link_router
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.request_context import RequestContext, reset_request_context, set_request_context
@@ -47,6 +48,7 @@ async def attach_request_context(request: Request, call_next):
 
 
 app.include_router(api_router)
+app.include_router(mobile_deep_link_router)
 
 
 @app.get("/")

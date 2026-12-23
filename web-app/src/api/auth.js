@@ -21,3 +21,16 @@ export function forgotPasswordRequest(email) {
     body: { email },
   });
 }
+
+export function validateResetTokenRequest(token) {
+  return apiRequest(
+    `/api/v1/auth/reset-password/validate?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function resetPasswordRequest({ token, new_password, confirm_password }) {
+  return apiRequest('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: { token, new_password, confirm_password },
+  });
+}

@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.schemas.catalog import FormulaPublic
+from app.schemas.catalog import CustomerCustomMixPublic, FormulaPublic
 
 
 class ShadeSummary(BaseModel):
@@ -53,7 +53,14 @@ class HistoryItem(BaseModel):
 
 class HistoryListResponse(BaseModel):
     items: list[HistoryItem]
+    created_formulas: list[CustomerCustomMixPublic] = []
     total: int
+
+
+class ClearHistoryResponse(BaseModel):
+    cleared_views: int
+    cleared_formula_entries: int
+    message: str
 
 
 class CustomerDashboardResponse(BaseModel):

@@ -3,8 +3,17 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -33,29 +42,28 @@ export function HistoryScreen() {
   const { clearSelection } = useTinterSelection();
   const {
     history: historyState,
-    personalFormulas: personalState,
+    historyCreatedFormulas,
     ensureHistory,
-    ensurePersonalFormulas,
+    clearHistory,
   } = useCustomerDataCache();
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState('');
+
   const items = historyState.data;
-  const personalItems = personalState.data;
+  const personalItems = historyCreatedFormulas;
   const hasAny = items.length > 0 || personalItems.length > 0;
-  const initialLoading =
-    !hasAny &&
-    ((!historyState.loaded && historyState.loading) ||
-      (!personalState.loaded && personalState.loading));
-  const refreshing = historyState.refreshing || personalState.refreshing;
-  const error = historyState.error || personalState.error;
+  const initialLoading = !hasAny && !historyState.loaded && historyState.loading;
+  const refreshing = historyState.refreshing;
+  const error = clearError || historyState.error;
 
   const loadAll = useCallback(
     async (force = false) => {
-      await Promise.all([
-        ensureHistory({ force, background: historyState.loaded }),
-        ensurePersonalFormulas({ force, background: personalState.loaded }),
-      ]);
+      setClearError('');
+      await ensureHistory({ force, background: historyState.loaded });
     },
-    [ensureHistory, ensurePersonalFormulas, historyState.loaded, personalState.loaded],
+    [ensureHistory, historyState.loaded],
   );
 
   useFocusEffect(
@@ -64,12 +72,26 @@ export function HistoryScreen() {
     }, [loadAll]),
   );
 
+  const handleConfirmClear = async () => {
+    setClearing(true);
+    setClearError('');
+    try {
+      await clearHistory();
+      setConfirmOpen(false);
+    } catch (err) {
+      setConfirmOpen(false);
+      setClearError(err instanceof Error ? err.message : 'Unable to clear history.');
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const goHome = () => {
     clearSelection();
     navigation.navigate('Home');
   };
 
-  const loaded = historyState.loaded && personalState.loaded;
+  const loaded = historyState.loaded;
 
   return (
     <ScreenBackground>
@@ -91,9 +113,28 @@ export function HistoryScreen() {
       >
         <View style={[styles.content, { width: workspaceWidth }]}>
           <WorkspaceHeader title="Formula History" onHome={goHome} />
-          <Text style={styles.subtitle}>
-            Your created custom formulas and recently opened shades from your workshop sessions.
-          </Text>
+
+          <View style={styles.topRow}>
+            <Text style={styles.subtitle}>
+              Your created custom formulas and recently opened shades from your workshop sessions.
+            </Text>
+            {hasAny ? (
+              <Pressable
+                onPress={() => setConfirmOpen(true)}
+                disabled={clearing}
+                style={({ pressed }) => [
+                  styles.clearBtn,
+                  pressed && styles.clearBtnPressed,
+                  clearing && styles.clearBtnDisabled,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Clear History"
+              >
+                <Ionicons name="trash-outline" size={15} color={colors.error} />
+                <Text style={styles.clearBtnText}>Clear History</Text>
+              </Pressable>
+            ) : null}
+          </View>
 
           {error ? (
             <View style={styles.errorCard}>
@@ -204,6 +245,56 @@ export function HistoryScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={confirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!clearing) setConfirmOpen(false);
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconWrap}>
+              <Ionicons name="trash-outline" size={24} color={colors.error} />
+            </View>
+            <Text style={styles.modalTitle}>Clear History?</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to clear your history? This action cannot be undone.
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setConfirmOpen(false)}
+                disabled={clearing}
+                style={({ pressed }) => [
+                  styles.modalCancelBtn,
+                  pressed && styles.modalBtnPressed,
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleConfirmClear()}
+                disabled={clearing}
+                style={({ pressed }) => [
+                  styles.modalConfirmBtn,
+                  pressed && styles.modalBtnPressed,
+                  clearing && styles.clearBtnDisabled,
+                ]}
+                accessibilityRole="button"
+              >
+                {clearing ? (
+                  <ActivityIndicator size="small" color={colors.white} />
+                ) : (
+                  <Text style={styles.modalConfirmText}>Clear History</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScreenBackground>
   );
 }
@@ -216,9 +307,36 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.sm,
   },
+  topRow: {
+    gap: spacing.sm,
+  },
   subtitle: {
     color: colors.silver,
     ...typography.subtitle,
+  },
+  clearBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(255, 107, 107, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 107, 107, 0.35)',
+  },
+  clearBtnPressed: {
+    opacity: 0.75,
+  },
+  clearBtnDisabled: {
+    opacity: 0.5,
+  },
+  clearBtnText: {
+    color: colors.error,
+    fontSize: 13,
+    fontWeight: '600',
+    fontFamily: typography.body.fontFamily,
   },
   sectionBlock: {
     gap: spacing.sm,
@@ -376,5 +494,83 @@ const styles = StyleSheet.create({
   skeletonCard: {
     height: 110,
     borderRadius: radii.md,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    backgroundColor: colors.racingGreen,
+    borderWidth: 1,
+    borderColor: colors.greenBorder,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  modalIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 107, 107, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 107, 107, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    color: colors.white,
+    fontSize: 18,
+    fontWeight: '700',
+    fontFamily: typography.title.fontFamily,
+  },
+  modalMessage: {
+    color: colors.silver,
+    textAlign: 'center',
+    ...typography.subtitle,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    width: '100%',
+    marginTop: spacing.xs,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.greenBorder,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '600',
+    fontFamily: typography.body.fontFamily,
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radii.md,
+    backgroundColor: '#C93A3A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalConfirmText: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '700',
+    fontFamily: typography.body.fontFamily,
+  },
+  modalBtnPressed: {
+    opacity: 0.8,
   },
 });

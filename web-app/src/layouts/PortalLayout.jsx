@@ -15,6 +15,7 @@ function pageTitle(pathname) {
   if (pathname.includes('/tinters/') && pathname.endsWith('/edit')) return 'Edit tinter';
   if (pathname.startsWith('/tinters/')) return 'Tinter details';
   if (pathname === '/tinters') return 'Tinter Master';
+  if (pathname.startsWith('/brands')) return 'Brand Master';
   if (pathname.startsWith('/formulas/new')) return 'Create formula';
   if (pathname.includes('/formulas/') && pathname.endsWith('/edit')) return 'Edit formula';
   if (pathname.includes('/formulas/') && pathname.endsWith('/history')) return 'Formula history';

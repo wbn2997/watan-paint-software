@@ -56,6 +56,7 @@ export default function TintersPage() {
   const [data, setData] = useState({ items: [], total: 0, units: ['GLN', 'LTR'], brands: [], unclassified_count: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [importFile, setImportFile] = useState(null);
@@ -145,13 +146,20 @@ export default function TintersPage() {
     }
     setBusy(true);
     setError('');
+    setWarning('');
+    setNotice('');
     try {
       await deleteTinter(token, pendingDelete.id);
       setNotice(`${pendingDelete.code} deleted.`);
       setPendingDelete(null);
       await load();
     } catch (err) {
-      setError(err.message);
+      setPendingDelete(null);
+      if (err.status === 409) {
+        setWarning(err.message);
+      } else {
+        setError(err.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -187,8 +195,9 @@ export default function TintersPage() {
         </Stack>
       </Box>
 
-      {error ? <Alert severity="error">{error}</Alert> : null}
-      {notice ? <Alert severity="success">{notice}</Alert> : null}
+      {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
+      {warning ? <Alert severity="warning" onClose={() => setWarning('')}>{warning}</Alert> : null}
+      {notice ? <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert> : null}
       {!loading && data.unclassified_count > 0 ? (
         <Alert
           severity="warning"

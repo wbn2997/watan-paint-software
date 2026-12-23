@@ -395,7 +395,7 @@ export default function DashboardPage() {
             <article className="panel" style={{ display: 'flex', flexDirection: 'column' }}>
               <h3>Tinter Catalogue by Brand &amp; System</h3>
               <p className="muted" style={{ marginBottom: 14 }}>
-                Distribution of 1K and 2K tinters across NUMIX, NCR, and WATAN brands.
+                Distribution of 1K and 2K tinters across catalogue brands.
               </p>
               <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                 <BrandSystemBarChart

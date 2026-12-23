@@ -11,6 +11,7 @@ import {
 
 import {
   addFavoriteTinterRequest,
+  clearHistoryRequest,
   customerDashboardRequest,
   customerProfileRequest,
   favoriteTintersRequest,
@@ -53,11 +54,13 @@ type CustomerDataCacheContextValue = {
   favoriteTinters: ResourceState<CustomerTinter[]>;
   favoriteTinterIds: Set<string>;
   history: ResourceState<HistoryItem[]>;
+  historyCreatedFormulas: CustomerCustomMix[];
   profile: ResourceState<AuthUser | null>;
   ensureDashboard: (opts?: { force?: boolean; background?: boolean }) => Promise<void>;
   ensurePersonalFormulas: (opts?: { force?: boolean; background?: boolean }) => Promise<void>;
   ensureFavoriteTinters: (opts?: { force?: boolean; background?: boolean }) => Promise<void>;
   ensureHistory: (opts?: { force?: boolean; background?: boolean }) => Promise<void>;
+  clearHistory: () => Promise<void>;
   ensureProfile: (opts?: { force?: boolean; background?: boolean }) => Promise<void>;
   toggleFavoriteTinter: (tinter: CustomerTinter) => Promise<boolean>;
   syncFavoriteTinterIdsFromCatalogue: (tinters: CustomerTinter[]) => void;
@@ -89,6 +92,7 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
   const [history, setHistory] = useState<ResourceState<HistoryItem[]>>(() =>
     makeInitialState<HistoryItem[]>([]),
   );
+  const [historyCreatedFormulas, setHistoryCreatedFormulas] = useState<CustomerCustomMix[]>([]);
   const [profile, setProfile] = useState<ResourceState<AuthUser | null>>(() =>
     makeInitialState<AuthUser | null>(user ?? null),
   );
@@ -113,6 +117,7 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
     setFavoriteTinters(makeInitialState<CustomerTinter[]>([]));
     setFavoriteTinterIdList([]);
     setHistory(makeInitialState<HistoryItem[]>([]));
+    setHistoryCreatedFormulas([]);
     setProfile(makeInitialState<AuthUser | null>(null));
   }, []);
 
@@ -265,6 +270,7 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
             stale: false,
             fetchedAt: Date.now(),
           });
+          setHistoryCreatedFormulas(payload.created_formulas ?? []);
         } catch (err) {
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
             await logout();
@@ -465,6 +471,34 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
 
   const favoriteTinterIds = useMemo(() => new Set(favoriteTinterIdList), [favoriteTinterIdList]);
 
+  const clearHistory = useCallback(async () => {
+    if (!token) return;
+    await clearHistoryRequest(token);
+    setHistory({
+      data: [],
+      loaded: true,
+      loading: false,
+      refreshing: false,
+      error: '',
+      stale: false,
+      fetchedAt: Date.now(),
+    });
+    setHistoryCreatedFormulas([]);
+    setDashboard((prev) =>
+      prev.data
+        ? {
+            ...prev,
+            data: {
+              ...prev.data,
+              history_count: 0,
+              recent_formulas: [],
+            },
+            stale: true,
+          }
+        : { ...prev, stale: true },
+    );
+  }, [token]);
+
   const invalidateDashboard = useCallback(() => {
     setDashboard((prev) => ({ ...prev, stale: true }));
   }, []);
@@ -492,6 +526,7 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
         stale: false,
       };
     });
+    setHistory((prev) => ({ ...prev, stale: true }));
   }, []);
 
   const removePersonalFormula = useCallback((mixId: string) => {
@@ -501,6 +536,7 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
       fetchedAt: Date.now(),
       stale: false,
     }));
+    setHistoryCreatedFormulas((prev) => prev.filter((item) => item.id !== mixId));
   }, []);
 
   const value = useMemo(
@@ -510,11 +546,13 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
       favoriteTinters,
       favoriteTinterIds,
       history,
+      historyCreatedFormulas,
       profile,
       ensureDashboard,
       ensurePersonalFormulas,
       ensureFavoriteTinters,
       ensureHistory,
+      clearHistory,
       ensureProfile,
       toggleFavoriteTinter,
       syncFavoriteTinterIdsFromCatalogue,
@@ -531,11 +569,13 @@ export function CustomerDataCacheProvider({ children }: { children: ReactNode })
       favoriteTinters,
       favoriteTinterIds,
       history,
+      historyCreatedFormulas,
       profile,
       ensureDashboard,
       ensurePersonalFormulas,
       ensureFavoriteTinters,
       ensureHistory,
+      clearHistory,
       ensureProfile,
       toggleFavoriteTinter,
       syncFavoriteTinterIdsFromCatalogue,

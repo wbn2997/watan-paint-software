@@ -85,6 +85,7 @@ class TinterPublic(BaseModel):
     purchase_rate: float | None = None
     selling_rate: float | None = None
     brand: str = "WATAN"
+    brand_id: str | None = None
     category: str = "Solid"
     status: str
     is_demo: bool

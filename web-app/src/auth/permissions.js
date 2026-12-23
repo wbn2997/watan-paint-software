@@ -75,6 +75,7 @@ export function getNavItemsForRole(role) {
   const items = [
     { to: home, label: 'Dashboard', end: true },
     { to: '/tinters', label: 'Tinter Master' },
+    { to: '/brands', label: 'Brand Master' },
     { to: '/formulas', label: 'Formulas' },
     { to: '/admin/customers', label: 'Customers', end: true },
     { to: '/admin/customers/pending', label: 'Pending Approvals' },

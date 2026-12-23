@@ -1,4 +1,5 @@
 import type {
+  ClearHistoryResponse,
   CustomerDashboard,
   CustomerCustomMix,
   CustomerCustomMixListResponse,
@@ -138,6 +139,13 @@ export function removeFavoriteTinterRequest(token: string, tinterId: string) {
 
 export function historyRequest(token: string) {
   return apiRequest<HistoryListResponse>('/api/v1/customer/history', { token });
+}
+
+export function clearHistoryRequest(token: string) {
+  return apiRequest<ClearHistoryResponse>('/api/v1/customer/history', {
+    method: 'DELETE',
+    token,
+  });
 }
 
 export function customerProfileRequest(token: string) {

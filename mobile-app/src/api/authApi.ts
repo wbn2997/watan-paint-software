@@ -40,3 +40,20 @@ export function forgotPasswordRequest(email: string) {
     body: { email },
   });
 }
+
+export function validateResetTokenRequest(token: string) {
+  return apiRequest<{ valid: boolean; message: string }>(
+    `/api/v1/auth/reset-password/validate?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function resetPasswordRequest(payload: {
+  token: string;
+  new_password: string;
+  confirm_password: string;
+}) {
+  return apiRequest<{ message: string }>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: payload,
+  });
+}

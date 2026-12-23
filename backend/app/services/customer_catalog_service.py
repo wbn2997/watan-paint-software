@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import selectinload
 
 from app.models.catalog import Formula, FormulaLine, Tinter
@@ -28,6 +28,7 @@ from app.schemas.catalog import (
     FormulaPublic,
 )
 from app.schemas.customer_catalog import (
+    ClearHistoryResponse,
     CustomerDashboardResponse,
     CustomerFormulaResponse,
     FavoriteResponse,
@@ -419,7 +420,43 @@ class CustomerCatalogService:
                     viewed_at=viewed_at,
                 )
             )
-        return HistoryListResponse(items=items, total=len(items))
+        with session_scope() as db:
+            mix_records = db.scalars(
+                select(CustomerCustomMixRecord)
+                .options(selectinload(CustomerCustomMixRecord.lines))
+                .where(
+                    CustomerCustomMixRecord.customer_id == uuid.UUID(customer.id),
+                    CustomerCustomMixRecord.hidden_from_history.is_(False),
+                )
+                .order_by(CustomerCustomMixRecord.updated_at.desc())
+            ).all()
+            created_formulas = [self._custom_mix_public(record) for record in mix_records]
+
+        return HistoryListResponse(
+            items=items,
+            created_formulas=created_formulas,
+            total=len(items) + len(created_formulas),
+        )
+
+    def clear_history(self, customer: User) -> ClearHistoryResponse:
+        customer_uuid = uuid.UUID(customer.id)
+        with session_scope() as db:
+            deleted_views = db.execute(
+                delete(FormulaHistory).where(FormulaHistory.customer_id == customer_uuid)
+            ).rowcount or 0
+            hidden_mixes = db.execute(
+                update(CustomerCustomMixRecord)
+                .where(
+                    CustomerCustomMixRecord.customer_id == customer_uuid,
+                    CustomerCustomMixRecord.hidden_from_history.is_(False),
+                )
+                .values(hidden_from_history=True)
+            ).rowcount or 0
+        return ClearHistoryResponse(
+            cleared_views=int(deleted_views),
+            cleared_formula_entries=int(hidden_mixes),
+            message="History cleared successfully.",
+        )
 
     def dashboard(self, customer: User) -> CustomerDashboardResponse:
         favorites = self.list_favorites(customer)
@@ -468,7 +505,7 @@ class CustomerCatalogService:
             estimated_cost += cost
             lines.append(
                 CustomerCustomMixLinePublic(
-                    tinter_id=str(line.tinter_id),
+                    tinter_id=str(line.tinter_id) if line.tinter_id is not None else str(line.id),
                     tinter_code=line.tinter_code,
                     tinter_description=line.tinter_description,
                     system_type=getattr(line, "system_type", None),  # type: ignore[arg-type]

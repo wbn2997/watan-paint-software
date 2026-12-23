@@ -9,11 +9,13 @@ import CustomerDetailPage from './pages/admin/CustomerDetailPage.jsx';
 import CustomersPage from './pages/admin/CustomersPage.jsx';
 import StaffPage from './pages/admin/StaffPage.jsx';
 import AuditTrailPage from './pages/audit/AuditTrailPage.jsx';
+import BrandsPage from './pages/brands/BrandsPage.jsx';
 import FormulaDetailPage from './pages/formulas/FormulaDetailPage.jsx';
 import FormulaFormPage from './pages/formulas/FormulaFormPage.jsx';
 import FormulaHistoryPage from './pages/formulas/FormulaHistoryPage.jsx';
 import FormulasPage from './pages/formulas/FormulasPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import SalesDashboard from './pages/sales/SalesDashboard.jsx';
 import TinterDetailPage from './pages/tinters/TinterDetailPage.jsx';
 import TinterFormPage from './pages/tinters/TinterFormPage.jsx';
@@ -25,6 +27,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route
             element={
               <ProtectedRoute roles={PORTAL_ROLES}>
@@ -101,6 +104,14 @@ export default function App() {
               element={
                 <ProtectedRoute roles={[ROLES.ADMIN, ROLES.ACCOUNTS]}>
                   <CustomerDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/brands"
+              element={
+                <ProtectedRoute roles={[ROLES.ADMIN, ROLES.ACCOUNTS]}>
+                  <BrandsPage />
                 </ProtectedRoute>
               }
             />

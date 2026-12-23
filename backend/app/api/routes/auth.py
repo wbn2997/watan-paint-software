@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.core.deps import get_current_user
 from app.models.user import User
@@ -8,6 +8,8 @@ from app.schemas.auth import (
     LoginRequest,
     MessageResponse,
     RegisterRequest,
+    ResetPasswordRequest,
+    ResetTokenStatusResponse,
     UserPublic,
 )
 from app.services.auth_service import auth_service, to_user_public
@@ -39,3 +41,13 @@ def logout(user: User = Depends(get_current_user)) -> MessageResponse:
 @router.post("/forgot-password", response_model=MessageResponse)
 def forgot_password(payload: ForgotPasswordRequest) -> MessageResponse:
     return MessageResponse(message=auth_service.forgot_password(payload.email))
+
+
+@router.get("/reset-password/validate", response_model=ResetTokenStatusResponse)
+def validate_reset_token(token: str = Query(default="")) -> ResetTokenStatusResponse:
+    return auth_service.validate_reset_token(token)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(payload: ResetPasswordRequest) -> MessageResponse:
+    return MessageResponse(message=auth_service.reset_password(payload))

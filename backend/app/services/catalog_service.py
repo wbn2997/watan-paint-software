@@ -1,9 +1,11 @@
 import csv
 import io
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.models.catalog import ActivityEvent, Formula, FormulaLine, Tinter
 from app.models.user import User
@@ -27,8 +29,16 @@ from app.schemas.catalog import (
     TinterWrite,
 )
 from app.services.audit_service import audit_service
+from app.services.brand_service import brand_service
 from app.services.catalog_calculations import clone_lines, compute_formula_totals, formula_name
 from app.services.customer_service import to_customer_public
+
+logger = logging.getLogger(__name__)
+
+TINTER_IN_USE_DETAIL = (
+    "This tinter is currently used in one or more formulas and cannot be deleted. "
+    "Remove it from the associated formulas first."
+)
 
 
 def _tinter_snapshot(tinter: Tinter) -> dict:
@@ -125,6 +135,7 @@ def to_tinter_public(tinter: Tinter, user: User) -> TinterPublic:
         purchase_rate=tinter.purchase_rate if show_cost else None,
         selling_rate=tinter.selling_rate if staff else None,
         brand=tinter.brand,
+        brand_id=tinter.brand_id,
         category=tinter.category,
         status=tinter.status,
         is_demo=tinter.is_demo,
@@ -218,7 +229,9 @@ class CatalogService:
         items = sorted(items, key=sort_key, reverse=reverse)
 
         units = sorted({item.unit for item in all_tinters})
-        brands = sorted({item.brand for item in all_tinters})
+        brands = sorted(
+            b.name for b in brand_service.list_brands(active_only=True).items
+        )
         total = len(items)
         start = (page - 1) * page_size
         page_items = items[start : start + page_size]
@@ -242,8 +255,19 @@ class CatalogService:
         return to_tinter_public(tinter, user)
 
     def create_tinter(self, payload: TinterWrite, user: User) -> TinterPublic:
+        brand_record = brand_service.get_brand_record_by_name(payload.brand)
+        if brand_record is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Brand '{payload.brand}' does not exist in Brand Master. Select an existing active brand.",
+            )
+        if brand_record.status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Brand '{brand_record.name}' is inactive. Select an active brand from Brand Master.",
+            )
         if self.repository.get_tinter_by_key(
-            brand=payload.brand,
+            brand=brand_record.name,
             system_type=payload.system_type,
             code=payload.code,
         ):
@@ -254,7 +278,8 @@ class CatalogService:
         tinter = Tinter(
             code=payload.code.upper(),
             description=payload.description.strip(),
-            brand=payload.brand.strip(),
+            brand=brand_record.name,
+            brand_id=brand_record.id,
             system_type=payload.system_type,
             unit=payload.unit,
             ltr=float(payload.ltr),
@@ -282,8 +307,20 @@ class CatalogService:
         tinter = self.repository.get_tinter(tinter_id)
         if tinter is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tinter not found.")
+        brand_record = brand_service.get_brand_record_by_name(payload.brand)
+        if brand_record is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Brand '{payload.brand}' does not exist in Brand Master. Select an existing brand.",
+            )
+        brand_changed = brand_record.id != tinter.brand_id
+        if brand_changed and brand_record.status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Brand '{brand_record.name}' is inactive. Select an active brand from Brand Master.",
+            )
         existing = self.repository.get_tinter_by_key(
-            brand=payload.brand,
+            brand=brand_record.name,
             system_type=payload.system_type,
             code=payload.code,
         )
@@ -295,7 +332,8 @@ class CatalogService:
         before = _tinter_snapshot(tinter)
         tinter.code = payload.code.upper()
         tinter.description = payload.description.strip()
-        tinter.brand = payload.brand.strip()
+        tinter.brand = brand_record.name
+        tinter.brand_id = brand_record.id
         tinter.system_type = payload.system_type
         tinter.unit = payload.unit
         tinter.ltr = float(payload.ltr)
@@ -323,18 +361,31 @@ class CatalogService:
         tinter = self.repository.get_tinter(tinter_id)
         if tinter is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tinter not found.")
-        used = any(
-            line.tinter_id == tinter.id
-            for formula in self.repository.list_formulas()
-            for line in formula.lines
-        )
-        if used:
+        formula_refs, _ = self.repository.get_tinter_reference_counts(tinter.id)
+        if formula_refs > 0:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This tinter is used in a formula and cannot be deleted.",
+                detail=TINTER_IN_USE_DETAIL,
             )
         before = _tinter_snapshot(tinter)
-        self.repository.delete_tinter(tinter_id)
+        try:
+            self.repository.delete_tinter(tinter_id)
+        except IntegrityError as exc:
+            logger.warning(
+                "Tinter deletion blocked by foreign-key constraint for tinter_id=%s",
+                tinter_id,
+                exc_info=exc,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=TINTER_IN_USE_DETAIL,
+            ) from exc
+        except Exception as exc:
+            logger.exception("Unexpected error deleting tinter_id=%s", tinter_id)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Unable to delete tinter due to an unexpected server error.",
+            ) from exc
         self._record("tinter_update", f"Deleted {tinter.code} {tinter.description}", user)
         audit_service.log(
             action="tinter.deleted",
@@ -410,6 +461,11 @@ class CatalogService:
                 item.code.strip().upper(),
             )
             existing_by_key[k] = item
+
+        brands_by_name = {
+            brand.name.strip().upper(): brand
+            for brand in brand_service.list_brands().items
+        }
 
         staged_by_key: dict[tuple[str, str, str], Tinter] = {}
         staged_order: list[tuple[str, str, str]] = []
@@ -575,6 +631,7 @@ class CatalogService:
                         code=payload.code,
                         description=payload.description,
                         brand=existing.brand,
+                        brand_id=existing.brand_id,
                         category=existing.category,
                         system_type=payload.system_type,
                         unit=payload.unit,
@@ -605,11 +662,20 @@ class CatalogService:
                         )
                     )
                 else:
+                    brand_record = brands_by_name.get(brand_norm)
+                    if brand_record is None:
+                        raise ValueError(
+                            f"Brand '{brand_norm}' does not exist in Brand Master. Create it first."
+                        )
+                    if brand_record.status != "active":
+                        raise ValueError(
+                            f"Brand '{brand_record.name}' is inactive and cannot be used for new tinters."
+                        )
                     payload = TinterWrite.model_validate(
                         {
                             "code": code_norm,
                             "description": raw_desc,
-                            "brand": brand_norm,
+                            "brand": brand_record.name,
                             "system_type": type_norm,
                             "unit": raw_unit.upper() if raw_unit else "LTR",
                             "ltr": raw_ltr if raw_ltr != "" else None,
@@ -621,7 +687,8 @@ class CatalogService:
                     new_tinter = Tinter(
                         code=payload.code,
                         description=payload.description,
-                        brand=payload.brand,
+                        brand=brand_record.name,
+                        brand_id=brand_record.id,
                         system_type=payload.system_type,
                         unit=payload.unit,
                         ltr=float(payload.ltr),

@@ -6,10 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "watan",
+    "scheme": "watanpaint",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.watan.autorefinish",
+      "associatedDomains": [
+        "applinks:watan-paint-software.onrender.com"
+      ],
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Allow WATAN to recognize your shade search.",
         "NSMicrophoneUsageDescription": "Allow WATAN to use the microphone for shade voice search."
@@ -26,6 +29,36 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "watan-paint-software.onrender.com",
+              "pathPrefix": "/reset-password"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "watanpaint",
+              "host": "reset-password"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {

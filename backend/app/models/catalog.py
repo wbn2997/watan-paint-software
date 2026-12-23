@@ -25,6 +25,7 @@ class Tinter:
     purchase_rate: float = 0.0
     selling_rate: float = 0.0
     brand: str = "WATAN"
+    brand_id: str | None = None
     category: str = "Solid"
     status: TinterStatus = "active"
     is_demo: bool = False

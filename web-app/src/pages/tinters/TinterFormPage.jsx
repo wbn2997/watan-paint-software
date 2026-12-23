@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
@@ -10,17 +11,16 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 
-import { createTinter, getTinter, listTinters, updateTinter } from '../../api/catalog.js';
+import { listBrands } from '../../api/brands.js';
+import { createTinter, getTinter, updateTinter } from '../../api/catalog.js';
 import { DetailSkeleton } from '../../components/PageSkeletons.jsx';
 import { PortalButton } from '../../components/PortalUI.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 
-const DEFAULT_BRANDS = ['NUMIX', 'NCR', 'WATAN'];
-
 const EMPTY = {
   code: '',
   description: '',
-  brand: 'WATAN',
+  brand: '',
   system_type: '',
   unit: 'LTR',
   ltr: '1.00',
@@ -35,7 +35,7 @@ function validate(form, allowedBrands) {
   if (form.description.trim().length < 2) errors.description = 'DESCRIPTION must be at least 2 characters.';
   const normalizedBrand = form.brand.trim().toUpperCase();
   if (!normalizedBrand || !allowedBrands.includes(normalizedBrand)) {
-    errors.brand = 'Select a valid brand (NUMIX, NCR, or WATAN).';
+    errors.brand = 'Select an active brand from Brand Master.';
   }
   if (!['1K', '2K'].includes(form.system_type)) errors.system_type = 'Select a System Type (1K or 2K).';
   if (!['GLN', 'LTR'].includes(form.unit)) errors.unit = 'Unit must be GLN or LTR.';
@@ -54,7 +54,8 @@ export default function TinterFormPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
-  const [brands, setBrands] = useState(DEFAULT_BRANDS);
+  const [brands, setBrands] = useState([]);
+  const [brandsLoading, setBrandsLoading] = useState(true);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -62,18 +63,23 @@ export default function TinterFormPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listTinters(token, { page_size: 1 })
+    setBrandsLoading(true);
+    listBrands(token, { active_only: true })
       .then((res) => {
         if (cancelled) return;
-        const merged = Array.from(
-          new Set([
-            ...DEFAULT_BRANDS,
-            ...(res.brands || []).map((b) => String(b).trim().toUpperCase()).filter(Boolean),
-          ]),
-        );
-        setBrands(merged);
+        const activeNames = (res.items || [])
+          .map((item) => String(item.name).trim().toUpperCase())
+          .filter(Boolean);
+        setBrands((current) => Array.from(new Set([...activeNames, ...current])));
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBrandsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -199,22 +205,25 @@ export default function TinterFormPage() {
                 helperText={errors.description || 'Tinter description or shade name'}
                 required
               />
-              <TextField
-                select
+              <Autocomplete
                 size="small"
-                label="Brand"
-                value={form.brand}
-                onChange={(event) => update('brand', event.target.value)}
-                error={Boolean(errors.brand)}
-                helperText={errors.brand || 'Select manufacturer brand'}
-                required
-              >
-                {brands.map((brandOption) => (
-                  <MenuItem key={brandOption} value={brandOption}>
-                    {brandOption}
-                  </MenuItem>
-                ))}
-              </TextField>
+                options={brands}
+                loading={brandsLoading}
+                value={form.brand || null}
+                onChange={(_, nextValue) => update('brand', nextValue || '')}
+                autoHighlight
+                disableClearable={false}
+                noOptionsText="No active brands found"
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Brand"
+                    error={Boolean(errors.brand)}
+                    helperText={errors.brand || 'Search and select an active brand from Brand Master'}
+                    required
+                  />
+                )}
+              />
               <TextField
                 select
                 size="small"

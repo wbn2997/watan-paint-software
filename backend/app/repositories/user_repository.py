@@ -223,17 +223,47 @@ class UserRepository:
                 users = [user for user in users if user.status == status]
             return sorted(users, key=lambda user: user.created_at, reverse=True)
 
-    def store_reset_token(self, email: str, token: str) -> None:
+    def store_reset_token(
+        self,
+        email: str,
+        token_hash: str,
+        expires_at: datetime | None = None,
+    ) -> None:
         with session_scope() as db:
             account = db.scalar(select(UserAccount).where(UserAccount.email == email.lower()))
             if account is not None:
-                account.reset_token = token
+                account.reset_token = token_hash
+                account.reset_token_expires_at = expires_at
                 account.updated_at = datetime.now(timezone.utc)
 
     def get_reset_token(self, email: str) -> str | None:
         with session_scope() as db:
             account = db.scalar(select(UserAccount).where(UserAccount.email == email.lower()))
             return account.reset_token if account is not None else None
+
+    def get_by_reset_token_hash(self, token_hash: str) -> tuple[User, datetime | None] | None:
+        with session_scope() as db:
+            account = db.scalar(
+                _account_query().where(UserAccount.reset_token == token_hash)
+            )
+            if account is None:
+                return None
+            return to_domain_user(account), account.reset_token_expires_at
+
+    def complete_password_reset(self, user_id: str, new_password_hash: str) -> bool:
+        parsed = _parse_uuid(user_id)
+        if parsed is None:
+            return False
+        with session_scope() as db:
+            account = db.scalar(select(UserAccount).where(UserAccount.id == parsed))
+            if account is None:
+                return False
+            account.password_hash = new_password_hash
+            account.reset_token = None
+            account.reset_token_expires_at = None
+            account.updated_at = datetime.now(timezone.utc)
+            db.flush()
+            return True
 
     def delete(self, user_id: str) -> bool:
         parsed = _parse_uuid(user_id)

@@ -10,6 +10,7 @@ from app.schemas.catalog import (
     CustomerTinterListResponse,
 )
 from app.schemas.customer_catalog import (
+    ClearHistoryResponse,
     CustomerDashboardResponse,
     CustomerFormulaResponse,
     FavoriteResponse,
@@ -150,6 +151,11 @@ def remove_favorite_tinter(
 @router.get("/history", response_model=HistoryListResponse)
 def list_history(user: User = Depends(require_roles("customer"))) -> HistoryListResponse:
     return customer_catalog_service.list_history(user)
+
+
+@router.delete("/history", response_model=ClearHistoryResponse)
+def clear_history(user: User = Depends(require_roles("customer"))) -> ClearHistoryResponse:
+    return customer_catalog_service.clear_history(user)
 
 
 @router.get("/custom-mixes", response_model=CustomerCustomMixListResponse)

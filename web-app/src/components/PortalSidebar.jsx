@@ -8,6 +8,7 @@ import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import FormatListBulletedOutlinedIcon from '@mui/icons-material/FormatListBulletedOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
+import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import PendingActionsOutlinedIcon from '@mui/icons-material/PendingActionsOutlined';
 import { NavLink } from 'react-router-dom';
@@ -24,6 +25,7 @@ export const COLLAPSED_DRAWER_WIDTH = 80;
 const NAV_ICONS = {
   Dashboard: DashboardOutlinedIcon,
   'Tinter Master': PaletteOutlinedIcon,
+  'Brand Master': LocalOfferOutlinedIcon,
   Formulas: FormatListBulletedOutlinedIcon,
   Customers: GroupsOutlinedIcon,
   'Pending Approvals': PendingActionsOutlinedIcon,

@@ -7,6 +7,8 @@ from sqlalchemy.orm import selectinload
 from app.models.catalog import ActivityEvent, Formula, FormulaLine, Tinter, utc_now
 from app.models.catalog_orm import (
     ActivityEventRecord,
+    BrandRecord,
+    CustomerCustomMixLineRecord,
     CustomerFavorite,
     FormulaHistory,
     FormulaLineRecord,
@@ -46,6 +48,7 @@ def _tinter_from_record(record: TinterRecord) -> Tinter:
         purchase_rate=purchase_rate,
         selling_rate=selling_rate,
         brand=record.brand,
+        brand_id=str(record.brand_id) if getattr(record, "brand_id", None) is not None else None,
         category=record.category,
         status=record.status,  # type: ignore[arg-type]
         is_demo=record.is_demo,
@@ -146,11 +149,26 @@ class CatalogRepository:
             record = db.scalar(query)
             return _tinter_from_record(record) if record is not None else None
 
+    def _resolve_brand_uuid(self, db, tinter: Tinter) -> uuid.UUID:
+        parsed_brand = _uuid(tinter.brand_id) if tinter.brand_id else None
+        if parsed_brand is not None:
+            return parsed_brand
+        brand_name = (tinter.brand or "WATAN").strip().upper()
+        brand_record = db.scalar(
+            select(BrandRecord).where(func.upper(BrandRecord.name) == brand_name)
+        )
+        if brand_record is None:
+            raise ValueError(f"Brand '{brand_name}' does not exist in Brand Master.")
+        tinter.brand_id = str(brand_record.id)
+        tinter.brand = brand_record.name
+        return brand_record.id
+
     def save_tinter(self, tinter: Tinter) -> Tinter:
         tinter.updated_at = utc_now()
         parsed = _uuid(tinter.id) or uuid.uuid4()
         tinter.id = str(parsed)
         with session_scope() as db:
+            brand_uuid = self._resolve_brand_uuid(db, tinter)
             record = db.get(TinterRecord, parsed)
             if record is None:
                 record = TinterRecord(id=parsed)
@@ -158,6 +176,7 @@ class CatalogRepository:
             record.code = tinter.code
             record.name = tinter.description[:160]
             record.brand = tinter.brand or "WATAN"
+            record.brand_id = brand_uuid
             record.category = tinter.category or "Solid"
             record.unit = tinter.unit
             record.system_type = tinter.system_type
@@ -183,6 +202,7 @@ class CatalogRepository:
                 tinter.updated_at = now
                 parsed = _uuid(tinter.id) or uuid.uuid4()
                 tinter.id = str(parsed)
+                brand_uuid = self._resolve_brand_uuid(db, tinter)
                 record = db.get(TinterRecord, parsed)
                 if record is None:
                     record = TinterRecord(id=parsed, created_at=tinter.created_at)
@@ -190,6 +210,7 @@ class CatalogRepository:
                 record.code = tinter.code
                 record.name = tinter.description[:160]
                 record.brand = tinter.brand or "WATAN"
+                record.brand_id = brand_uuid
                 record.category = tinter.category or "Solid"
                 record.unit = tinter.unit
                 record.system_type = tinter.system_type
@@ -202,6 +223,30 @@ class CatalogRepository:
                 record.status = tinter.status
                 record.is_demo = tinter.is_demo
                 record.updated_at = now
+
+    def get_tinter_reference_counts(self, tinter_id: str) -> tuple[int, int]:
+        """Return (admin_formula_line_count, customer_custom_mix_line_count) referencing this tinter."""
+        parsed = _uuid(tinter_id)
+        if parsed is None:
+            return (0, 0)
+        with session_scope() as db:
+            formula_refs = int(
+                db.scalar(
+                    select(func.count(FormulaLineRecord.id)).where(
+                        FormulaLineRecord.tinter_id == parsed
+                    )
+                )
+                or 0
+            )
+            custom_mix_refs = int(
+                db.scalar(
+                    select(func.count(CustomerCustomMixLineRecord.id)).where(
+                        CustomerCustomMixLineRecord.tinter_id == parsed
+                    )
+                )
+                or 0
+            )
+            return (formula_refs, custom_mix_refs)
 
     def delete_tinter(self, tinter_id: str) -> None:
         parsed = _uuid(tinter_id)

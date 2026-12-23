@@ -21,6 +21,24 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
+class BrandRecord(Base):
+    __tablename__ = "brands"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_brands_name"),
+        CheckConstraint("status IN ('active', 'inactive')", name="ck_brands_status"),
+        Index("ix_brands_status", "status"),
+        {"schema": "public"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    tinters: Mapped[list["TinterRecord"]] = relationship(back_populates="brand_record")
+
+
 class TinterRecord(Base):
     __tablename__ = "tinters"
     __table_args__ = (
@@ -36,6 +54,7 @@ class TinterRecord(Base):
         ),
         Index("ix_tinters_code", "code"),
         Index("ix_tinters_brand", "brand"),
+        Index("ix_tinters_brand_id", "brand_id"),
         Index("ix_tinters_status", "status"),
         Index("ix_tinters_unit", "unit"),
         Index("ix_tinters_system_type", "system_type"),
@@ -45,6 +64,11 @@ class TinterRecord(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code: Mapped[str] = mapped_column(String(32), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
+    brand_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("public.brands.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     brand: Mapped[str] = mapped_column(String(80), nullable=False)
     category: Mapped[str] = mapped_column(String(40), nullable=False)
     unit: Mapped[str] = mapped_column(String(12), nullable=False)
@@ -59,6 +83,8 @@ class TinterRecord(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    brand_record: Mapped[BrandRecord] = relationship(back_populates="tinters")
 
 
 class FormulaRecord(Base):
@@ -216,6 +242,7 @@ class CustomerCustomMixRecord(Base):
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False, default="Custom mix")
     is_favorite: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    hidden_from_history: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
@@ -249,10 +276,10 @@ class CustomerCustomMixLineRecord(Base):
         ForeignKey("public.customer_custom_mixes.id", ondelete="CASCADE"),
         nullable=False,
     )
-    tinter_id: Mapped[uuid.UUID] = mapped_column(
+    tinter_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("public.tinters.id", ondelete="RESTRICT"),
-        nullable=False,
+        ForeignKey("public.tinters.id", ondelete="SET NULL"),
+        nullable=True,
     )
     tinter_code: Mapped[str] = mapped_column(String(32), nullable=False)
     tinter_description: Mapped[str] = mapped_column(String(160), nullable=False)

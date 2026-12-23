@@ -35,6 +35,17 @@ class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
 
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=8, max_length=72)
+    confirm_password: str = Field(min_length=8, max_length=72)
+
+
+class ResetTokenStatusResponse(BaseModel):
+    valid: bool
+    message: str
+
+
 class UserPublic(BaseModel):
     id: str
     email: EmailStr

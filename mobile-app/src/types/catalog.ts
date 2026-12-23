@@ -149,7 +149,14 @@ export type HistoryItem = {
 
 export type HistoryListResponse = {
   items: HistoryItem[];
+  created_formulas?: CustomerCustomMix[];
   total: number;
+};
+
+export type ClearHistoryResponse = {
+  cleared_views: number;
+  cleared_formula_entries: number;
+  message: string;
 };
 
 export type FavoriteResponse = {

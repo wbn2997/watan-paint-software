@@ -5,7 +5,7 @@ import {
   Outfit_700Bold,
   useFonts,
 } from '@expo-google-fonts/outfit';
-import { NavigationContainer, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, type LinkingOptions } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -15,7 +15,30 @@ import { AuthProvider } from './src/context/AuthContext';
 import { CustomerDataCacheProvider } from './src/context/CustomerDataCacheContext';
 import { TinterSelectionProvider } from './src/context/TinterSelectionContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import type { RootStackParamList } from './src/navigation/types';
 import { colors } from './src/theme';
+
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: [
+    'watanpaint://',
+    'watan://',
+    'exp://192.168.1.6:8081/--/',
+    'exp://',
+    'https://watan-paint-software.onrender.com',
+  ],
+  config: {
+    screens: {
+      Login: 'login',
+      ForgotPassword: 'forgot-password',
+      ResetPassword: {
+        path: 'reset-password',
+        parse: {
+          token: (token: string) => String(token || '').trim(),
+        },
+      },
+    },
+  },
+};
 
 const navigationTheme = {
   ...DarkTheme,
@@ -51,7 +74,7 @@ export default function App() {
         <AuthProvider>
           <CustomerDataCacheProvider>
             <TinterSelectionProvider>
-              <NavigationContainer theme={navigationTheme}>
+              <NavigationContainer theme={navigationTheme} linking={linking}>
                 <StatusBar style="light" />
                 <RootNavigator />
               </NavigationContainer>

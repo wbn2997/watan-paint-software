@@ -12,6 +12,7 @@ export type RootStackParamList = {
   Login: undefined;
   Signup: undefined;
   ForgotPassword: undefined;
+  ResetPassword: { token?: string } | undefined;
   PendingApproval: { businessName: string };
   MainTabs: NavigatorScreenParams<CustomerTabParamList> | undefined;
   SelectTinters: { selectedTinterIds: string[] };

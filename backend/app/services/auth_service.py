@@ -1,13 +1,53 @@
-from uuid import uuid4
+import hashlib
+import logging
+import secrets
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
 
 from fastapi import HTTPException, status
 
+from app.core.config import settings
 from app.core.messages import STATUS_MESSAGES
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
 from app.repositories.user_repository import UserRepository, user_repository
-from app.schemas.auth import AuthResponse, RegisterRequest, UserPublic
+from app.schemas.auth import (
+    AuthResponse,
+    RegisterRequest,
+    ResetPasswordRequest,
+    ResetTokenStatusResponse,
+    UserPublic,
+)
 from app.services.audit_service import audit_service
+from app.services.email_service import email_service
+
+logger = logging.getLogger(__name__)
+
+GENERIC_RESET_REQUEST_MESSAGE = (
+    "If an account exists for this email, a password reset link has been sent."
+)
+INVALID_RESET_TOKEN_MESSAGE = (
+    "This password reset link is invalid or has expired. Please request a new one."
+)
+
+
+def _hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.strip().encode("utf-8")).hexdigest()
+
+
+def _build_reset_link(raw_token: str) -> str:
+    base = (
+        settings.mobile_reset_password_url
+        or settings.password_reset_url
+        or settings.frontend_reset_password_url
+        or ""
+    ).strip().rstrip("/")
+    if not base:
+        raise RuntimeError(
+            "MOBILE_RESET_PASSWORD_URL is not configured. Set MOBILE_RESET_PASSWORD_URL in backend environment variables."
+        )
+    separator = "&" if "?" in base else "?"
+    return f"{base}{separator}{urlencode({'token': raw_token})}"
 
 
 def to_user_public(user: User) -> UserPublic:
@@ -183,9 +223,88 @@ class AuthService:
     def forgot_password(self, email: str) -> str:
         user = self.repository.get_by_email(email)
         if user is not None:
-            token = uuid4().hex
-            self.repository.store_reset_token(user.email, token)
-        return "If an account exists for this email, password recovery instructions have been recorded."
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = _hash_reset_token(raw_token)
+            expire_minutes = max(5, int(settings.password_reset_expire_minutes or 60))
+            expires_at = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
+            self.repository.store_reset_token(user.email, token_hash, expires_at=expires_at)
+
+            reset_url = _build_reset_link(raw_token)
+            try:
+                email_service.send_password_reset_email(
+                    to_email=user.email,
+                    full_name=user.full_name or user.business_name or user.email,
+                    reset_url=reset_url,
+                    expire_minutes=expire_minutes,
+                )
+                audit_service.log(
+                    action="auth.password_reset_requested",
+                    module="auth",
+                    entity_type="user",
+                    entity_id=user.id,
+                    entity_name=user.full_name or user.email,
+                    actor=user,
+                    result="success",
+                )
+            except Exception:
+                logger.exception("Failed to send password reset email for user_id=%s", user.id)
+                audit_service.log(
+                    action="auth.password_reset_requested",
+                    module="auth",
+                    entity_type="user",
+                    entity_id=user.id,
+                    entity_name=user.full_name or user.email,
+                    actor=user,
+                    result="failure",
+                    metadata={"reason": "email_delivery_failed"},
+                )
+        return GENERIC_RESET_REQUEST_MESSAGE
+
+    def validate_reset_token(self, raw_token: str) -> ResetTokenStatusResponse:
+        if not raw_token or len(raw_token.strip()) < 16:
+            return ResetTokenStatusResponse(valid=False, message=INVALID_RESET_TOKEN_MESSAGE)
+        match = self.repository.get_by_reset_token_hash(_hash_reset_token(raw_token))
+        if match is None:
+            return ResetTokenStatusResponse(valid=False, message=INVALID_RESET_TOKEN_MESSAGE)
+        _, expires_at = match
+        if expires_at is None or expires_at <= datetime.now(timezone.utc):
+            return ResetTokenStatusResponse(valid=False, message=INVALID_RESET_TOKEN_MESSAGE)
+        return ResetTokenStatusResponse(valid=True, message="Token is valid.")
+
+    def reset_password(self, payload: ResetPasswordRequest) -> str:
+        if payload.new_password != payload.confirm_password:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="New password and confirm password do not match.",
+            )
+        token_hash = _hash_reset_token(payload.token)
+        match = self.repository.get_by_reset_token_hash(token_hash)
+        if match is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=INVALID_RESET_TOKEN_MESSAGE,
+            )
+        user, expires_at = match
+        if expires_at is None or expires_at <= datetime.now(timezone.utc):
+            # Invalidate expired token so it cannot be retried
+            self.repository.store_reset_token(user.email, "", expires_at=None)
+            self.repository.complete_password_reset(user.id, user.password_hash)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=INVALID_RESET_TOKEN_MESSAGE,
+            )
+
+        self.repository.complete_password_reset(user.id, hash_password(payload.new_password))
+        audit_service.log(
+            action="auth.password_reset_completed",
+            module="auth",
+            entity_type="user",
+            entity_id=user.id,
+            entity_name=user.full_name or user.email,
+            actor=user,
+            result="success",
+        )
+        return "Your password has been reset successfully. You can now sign in with your new password."
 
 
 auth_service = AuthService(user_repository)

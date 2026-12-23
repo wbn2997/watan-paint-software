@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { FavoritesScreen } from '../screens/FavoritesScreen';
 import { SavedTintersScreen } from '../screens/SavedTintersScreen';
 import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
+import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { FormulaDetailScreen } from '../screens/FormulaDetailScreen';
 import { FormulaReadyScreen } from '../screens/FormulaReadyScreen';
 import { CustomMixBuilderScreen } from '../screens/CustomMixBuilderScreen';
@@ -51,6 +52,7 @@ export function RootNavigator() {
           <Stack.Screen name="CustomMixBuilder" component={CustomMixBuilderScreen} />
           <Stack.Screen name="CustomMixes" component={CustomMixesScreen} />
           <Stack.Screen name="PersonalFormulaDetail" component={PersonalFormulaDetailScreen} />
+          <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
         </>
       ) : (
         <>
@@ -58,6 +60,7 @@ export function RootNavigator() {
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Signup" component={SignupScreen} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+          <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
           <Stack.Screen name="PendingApproval" component={PendingApprovalScreen} />
         </>
       )}

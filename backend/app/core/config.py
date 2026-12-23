@@ -19,6 +19,18 @@ class Settings(BaseSettings):
     initial_admin_name: str = ""
     initial_admin_email: str = ""
     initial_admin_password: str = ""
+    email_provider: str = "brevo"
+    email_use_mock_adapter: bool = False
+    brevo_api_key: str = ""
+    brevo_sender_email: str = "waleed@dev-xcel.com"
+    brevo_sender_name: str = "Watan Auto Refinish Paint"
+    brevo_reply_to_email: str = "waleed@dev-xcel.com"
+    mobile_reset_password_url: str = ""
+    mobile_deep_link_base: str = ""
+    mobile_app_scheme: str = "watanpaint"
+    frontend_reset_password_url: str = ""
+    password_reset_url: str = ""
+    password_reset_expire_minutes: int = 60
 
     model_config = SettingsConfigDict(env_file=BACKEND_ROOT / ".env", extra="ignore")
 
