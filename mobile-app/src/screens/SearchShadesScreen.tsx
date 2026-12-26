@@ -75,17 +75,51 @@ export function SearchShadesScreen() {
       }
       setError('');
       try {
-        const [payload, catalogue] = await Promise.all([
-          searchShadesRequest(token, { page_size: 100 }),
-          listCustomerTintersRequest(token, { page: 1, page_size: 200 }),
+        const SHADE_PAGE_SIZE = 100;
+        const TINTER_PAGE_SIZE = 200;
+
+        const [firstShades, firstTinters] = await Promise.all([
+          searchShadesRequest(token, { page: 1, page_size: SHADE_PAGE_SIZE }),
+          listCustomerTintersRequest(token, { page: 1, page_size: TINTER_PAGE_SIZE }),
         ]);
+
+        const shadePages = Math.ceil((firstShades.total || 0) / SHADE_PAGE_SIZE);
+        const tinterPages = Math.ceil((firstTinters.total || 0) / TINTER_PAGE_SIZE);
+
+        const [restShades, restTinters] = await Promise.all([
+          shadePages > 1
+            ? Promise.all(
+                Array.from({ length: shadePages - 1 }, (_, idx) =>
+                  searchShadesRequest(token, { page: idx + 2, page_size: SHADE_PAGE_SIZE }),
+                ),
+              )
+            : Promise.resolve([]),
+          tinterPages > 1
+            ? Promise.all(
+                Array.from({ length: tinterPages - 1 }, (_, idx) =>
+                  listCustomerTintersRequest(token, { page: idx + 2, page_size: TINTER_PAGE_SIZE }),
+                ),
+              )
+            : Promise.resolve([]),
+        ]);
+
         if (seq !== requestSeqRef.current) {
           return;
         }
-        setAllItems(payload.items);
-        setBrands(payload.brands);
-        setAllTinters(catalogue.items);
-        registerTinters(catalogue.items);
+
+        const combinedShades = [
+          ...firstShades.items,
+          ...restShades.flatMap((res) => res.items),
+        ];
+        const combinedTinters = [
+          ...firstTinters.items,
+          ...restTinters.flatMap((res) => res.items),
+        ];
+
+        setAllItems(combinedShades);
+        setBrands(firstShades.brands);
+        setAllTinters(combinedTinters);
+        registerTinters(combinedTinters);
         setHasLoaded(true);
       } catch (err) {
         if (seq !== requestSeqRef.current) {

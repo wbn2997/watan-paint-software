@@ -36,7 +36,7 @@ def list_customer_tinters(
     unit: str | None = Query(default=None),
     system_type: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=50, ge=1, le=200),
+    page_size: int = Query(default=50, ge=1, le=1000),
     user: User = Depends(require_roles("customer")),
 ) -> CustomerTinterListResponse:
     return catalog_service.list_customer_tinters(
@@ -54,7 +54,7 @@ def search_shades(
     search: str | None = Query(default=None),
     brand: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page_size: int = Query(default=20, ge=1, le=1000),
     user: User = Depends(require_roles("customer")),
 ) -> ShadeListResponse:
     return customer_catalog_service.search_shades(
